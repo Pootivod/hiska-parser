@@ -1,0 +1,33 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+    restart: unless-stopped
+
+  ollama-init:
+    image: ollama/ollama:latest
+    depends_on:
+      - ollama
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    entrypoint: ["sh", "-lc", "until ollama list >/dev/null 2>&1; do sleep 0.5; done; ollama pull llama3.2"]
+    restart: "no"
+
+  pyclient:
+    build: ./client
+    container_name: pyclient
+    depends_on:
+      - ollama-init
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+    volumes:
+      - ./data:/app/data:ro
+    # по умолчанию ничего не запускаем — будем запускать командой docker compose run
+    command: ["python", "app.py", "data/ex.txt"]
+
+volumes:
+  ollama:
